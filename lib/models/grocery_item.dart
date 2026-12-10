@@ -12,4 +12,8 @@ class GroceryItem {
   final String id;
   final int quantity;
   final Category category;
+
+  void add(GroceryItem newItem) {}
+
+  void operator [](int other) {}
 }
