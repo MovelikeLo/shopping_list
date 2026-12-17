@@ -18,18 +18,32 @@ class GroceryList extends StatefulWidget {
 
 class _GroceryListState extends State<GroceryList> {
   var _groceryItems = [];
+  var _isLoading = true;
+  String? _error;
 
+@override
+  void initState(){
+    super.initState();
+    _loadItems();
+  }
+  final List<GroceryItem> _loadedItems = [];
   void _loadItems() async {
     final url = Uri.https(
       'grocery-list-b6e96-default-rtdb.firebaseio.com',
       'shopping-list.json',
     );
     final response = await http.get(url);
+    if(response.statusCode >400){
+		setState(() {
+
+_error = "Failed to fetch data. Try again later";
+
+});
     //print(response);
     final Map<String, Map<String, dynamic>> listData = json.decode(
       response.body,
     );
-    final List<GroceryItem> _loadedItems = [];
+    
     for (final item in listData.entries) {
       final currentCat = categories.entries.firstWhere(
         (catItem) => catItem.value.title == item.value['category'],
@@ -45,25 +59,41 @@ class _GroceryListState extends State<GroceryList> {
     }
   setState(() {
       _groceryItems = _loadedItems;
+      _isLoading = false;
+    });
+  }
+}
+
+
+  void _addItem() async {
+    final newItem = await Navigator.of(
+      context,
+    ).push<GroceryItem>(MaterialPageRoute(builder: (ctx) => const NewItem()));
+    if(newItem ==null)
+    {
+      return;
+    }
+    setState(() {
+      _groceryItems.add(newItem);
     });
   }
 
-   @override
-  void initState(){
-    super.initState();
-    _loadItems();
-  }
-
-  void _addItem() async {
-    final newItem = await Navigator.of(context).push<GroceryItem>(
-      MaterialPageRoute(builder: (ctx)=> const NewItem()));
-      _loadItems();
-  }
-
-  void _removeItem(GroceryItem item) {
+  void _removeItem(GroceryItem item) async {
+    final index = _groceryItems.indexOf(item);
     setState(() {
       _groceryItems.remove(item);
     });
+    final url = Uri.https(
+      'shopping-practice-3bcf8-default-rtdb.firebaseio.com',
+      'shopping-list${item.id}.json',
+    );
+    var response  =  await http.delete(url);
+    if(response.statusCode >400)
+    {
+      setState(() {
+        _groceryItems.insert(index, item);
+      });
+    }
   }
 
   @override
@@ -71,6 +101,10 @@ class _GroceryListState extends State<GroceryList> {
     Widget content = const Center(
       child: Text("Please click the + to add your First Item!"),
     );
+    if (_isLoading)
+    {
+      content = const Center(child: CircularProgressIndicator());
+    }
     if (_groceryItems.isNotEmpty) {
       content = ListView.builder(
         itemCount: _groceryItems.length,
@@ -92,6 +126,9 @@ class _GroceryListState extends State<GroceryList> {
       );
     }
     // TODO: implement build
+    if (_error != null) {
+      content = Center(child: Text(_error!));
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text("Your Grocery List"),
